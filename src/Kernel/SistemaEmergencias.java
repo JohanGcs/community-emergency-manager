@@ -50,46 +50,87 @@ public class SistemaEmergencias {
         }
     }
 
+    /**
+     * Registra un usuario nuevo y abre sesion con el.
+     */
     public Usuario registrarUsuario(String nombre, String correo, String telefono, String password, String rol) throws ValidacionException {
+        Usuario usuario = crearUsuario(nombre, correo, telefono, password, rol);
+        iniciarSesionCon(usuario);
+        return usuario;
+    }
+
+    /**
+     * Registra un brigadista desde el panel del coordinador SIN cambiar la sesion actual.
+     * (Antes el coordinador quedaba conectado como el brigadista recien creado.)
+     */
+    public Brigadista registrarBrigadista(String nombre, String correo, String telefono, String password) throws ValidacionException {
+        return (Brigadista) crearUsuario(nombre, correo, telefono, password, Usuario.ROL_BRIGADISTA);
+    }
+
+    private Usuario crearUsuario(String nombre, String correo, String telefono, String password, String rol) throws ValidacionException {
         validarRol(rol);
-        if (buscarUsuarioPorCorreo(correo) != null) {
+        if (nombre == null || nombre.trim().isEmpty()) {
+            throw new ValidacionException("El nombre es obligatorio.");
+        }
+        if (correo == null || correo.trim().isEmpty()) {
+            throw new ValidacionException("El correo es obligatorio.");
+        }
+        String correoNormalizado = correo.trim();
+        if (buscarUsuarioPorCorreo(correoNormalizado) != null) {
             throw new ValidacionException("Ya existe una cuenta con ese correo.");
         }
 
         int id = generarIdUsuario();
+        String hash = Seguridad.hashPassword(password);
+        String nombreLimpio = nombre.trim();
+        String telefonoLimpio = telefono == null ? "" : telefono.trim();
         Usuario usuario;
         if (Usuario.ROL_RESIDENTE.equalsIgnoreCase(rol)) {
-            usuario = new Residente(id, nombre, correo, telefono, password);
+            usuario = new Residente(id, nombreLimpio, correoNormalizado, telefonoLimpio, hash);
         } else if (Usuario.ROL_BRIGADISTA.equalsIgnoreCase(rol)) {
-            usuario = new Brigadista(id, nombre, correo, telefono, password);
+            usuario = new Brigadista(id, nombreLimpio, correoNormalizado, telefonoLimpio, hash);
         } else {
-            usuario = new Coordinador(id, nombre, correo, telefono, password);
+            usuario = new Coordinador(id, nombreLimpio, correoNormalizado, telefonoLimpio, hash);
         }
 
         usuarios.add(usuario);
-        usuarioActual = usuario;
-        if (usuario instanceof Residente) {
-            residenteActual = (Residente) usuario;
-        } else {
-            residenteActual = null;
-        }
-
         guardarUsuarios();
         return usuario;
     }
 
     public Usuario login(String correo, String password) throws ValidacionException {
-        Usuario usuario = buscarUsuarioPorCorreo(correo);
-        if (usuario == null || !usuario.getPasswordHash().equals(password)) {
-            throw new ValidacionException("Credenciales invalidas.");
+        Usuario usuario = buscarUsuarioPorCorreo(correo == null ? "" : correo.trim());
+        if (usuario == null || !Seguridad.verificar(password, usuario.getPasswordHash())) {
+            throw new ValidacionException("Correo o contraseña incorrectos.");
         }
+        // Migra contrasenas antiguas guardadas en texto plano.
+        if (!Seguridad.esHash(usuario.getPasswordHash())) {
+            usuario.actualizarPasswordHash(Seguridad.hashPassword(password));
+            guardarUsuarios();
+        }
+        iniciarSesionCon(usuario);
+        return usuario;
+    }
+
+    private void iniciarSesionCon(Usuario usuario) {
         usuarioActual = usuario;
         if (usuario instanceof Residente) {
             residenteActual = (Residente) usuario;
+            vincularIncidentesDeResidente(residenteActual);
         } else {
             residenteActual = null;
         }
-        return usuario;
+    }
+
+    /** Asocia al residente todos los incidentes que reporto (segun idReportante). */
+    private void vincularIncidentesDeResidente(Residente residente) {
+        residente.limpiarIncidentes();
+        for (int i = 0; i < cantidadIncidentes; i++) {
+            Incidente incidente = incidentes[i];
+            if (incidente != null && incidente.getIdReportante() == residente.getId()) {
+                residente.agregarIncidente(incidente);
+            }
+        }
     }
 
     public Usuario getUsuarioActual() {
@@ -156,7 +197,7 @@ public class SistemaEmergencias {
     public Incidente reportarIncidente(String tipo, String severidad, String prioridad, String ubicacion, String descripcion) throws ValidacionException {
         // Valida que exista un residente activo.
         if (residenteActual == null) {
-            throw new ValidacionException("Debe registrar un residente antes de reportar.");
+            throw new ValidacionException("Debe iniciar sesión como residente para reportar.");
         }
 
         // Crea el incidente con estado inicial.
@@ -171,12 +212,14 @@ public class SistemaEmergencias {
                 Incidente.ESTADO_PENDIENTE,
                 FechaUtil.ahora()
         );
+        incidente.setIdReportante(residenteActual.getId());
 
-        // Guarda el incidente en el arreglo principal.
-        if (cantidadIncidentes < incidentes.length) {
-            incidentes[cantidadIncidentes] = incidente;
-            cantidadIncidentes = cantidadIncidentes + 1;
+        // Guarda el incidente en el arreglo principal (crece si se llena).
+        if (cantidadIncidentes >= incidentes.length) {
+            incidentes = java.util.Arrays.copyOf(incidentes, incidentes.length * 2);
         }
+        incidentes[cantidadIncidentes] = incidente;
+        cantidadIncidentes = cantidadIncidentes + 1;
 
         // Asocia el incidente al residente.
         residenteActual.agregarIncidente(incidente);
@@ -237,6 +280,15 @@ public class SistemaEmergencias {
         throw new NoEncontradoException("No se encontro guia para el tipo: " + tipo);
     }
 
+    /** Devuelve las guias registradas. */
+    public List<Guia> getGuias() {
+        List<Guia> resultado = new ArrayList<>();
+        for (int i = 0; i < cantidadGuias; i++) {
+            resultado.add(guias[i]);
+        }
+        return resultado;
+    }
+
     /** Devuelve los tipos de emergencia que tienen guia disponible. */
     public String[] getTiposConGuia() {
         String[] tipos = new String[cantidadGuias];
@@ -262,10 +314,35 @@ public class SistemaEmergencias {
 
     private void cargarGuiasIniciales() {
         // Carga guias basicas predefinidas.
-        agregarGuia(new Guia(1, "incendio", "Incendio", "Mantenga la calma, evacue y llame a emergencias."));
-        agregarGuia(new Guia(2, "caida", "Caida", "Inmovilice y espere ayuda."));
-        agregarGuia(new Guia(3, "cortadura", "Cortadura", "Presione la herida y limpie con cuidado."));
-        agregarGuia(new Guia(4, "sismo", "Sismo", "Ubique un lugar seguro y siga el protocolo."));
+        // Cada linea del contenido es un paso de la guia.
+        agregarGuia(new Guia(1, "incendio", "Incendio",
+                "Mantenga la calma y active la alarma más cercana.\n"
+                        + "Evacúe por las rutas señalizadas; no use ascensores.\n"
+                        + "Si hay humo, desplácese agachado y cubra nariz y boca con un paño húmedo.\n"
+                        + "Antes de abrir una puerta, tóquela: si está caliente, no la abra.\n"
+                        + "Llame a emergencias (123) e informe la ubicación exacta.\n"
+                        + "Diríjase al punto de encuentro y no regrese al edificio."));
+        agregarGuia(new Guia(2, "caida", "Caída",
+                "Verifique que la zona sea segura antes de acercarse.\n"
+                        + "No mueva a la persona si sospecha lesión en cuello o espalda.\n"
+                        + "Pregúntele qué le duele y observe si responde con claridad.\n"
+                        + "Inmovilice la zona afectada con lo que tenga a mano.\n"
+                        + "Abríguela y manténgala tranquila mientras llega la ayuda.\n"
+                        + "Llame a emergencias si hay pérdida de conciencia, sangrado o deformidad."));
+        agregarGuia(new Guia(3, "cortadura", "Cortadura",
+                "Lávese las manos o use guantes antes de atender la herida.\n"
+                        + "Presione la herida con una gasa o paño limpio durante varios minutos.\n"
+                        + "Eleve la extremidad por encima del nivel del corazón si es posible.\n"
+                        + "Cuando deje de sangrar, limpie con agua y jabón suave.\n"
+                        + "Cubra con un vendaje limpio.\n"
+                        + "Busque atención médica si la herida es profunda o no deja de sangrar."));
+        agregarGuia(new Guia(4, "sismo", "Sismo",
+                "Agáchese, cúbrase y sujétese bajo una mesa resistente.\n"
+                        + "Aléjese de ventanas, espejos y objetos que puedan caer.\n"
+                        + "No corra hacia las salidas mientras dure el movimiento.\n"
+                        + "Al terminar, evacúe con calma siguiendo las rutas señaladas.\n"
+                        + "Revise si hay heridos y preste primeros auxilios básicos.\n"
+                        + "Esté atento a réplicas y siga las instrucciones de las autoridades."));
     }
 
     private void agregarGuia(Guia guia) {
@@ -290,6 +367,16 @@ public class SistemaEmergencias {
             this.contadorIncidentes = estado.getContadorIncidentes();
             this.contadorBitacoras = estado.getContadorBitacoras();
             this.residenteActual = estado.getResidenteActual();
+            // Datos antiguos: los incidentes no guardaban quien los reporto, pero el
+            // archivo del residente si. Se recupera esa relacion.
+            if (residenteActual != null) {
+                for (int i = 0; i < residenteActual.getCantidadIncidentes(); i++) {
+                    Incidente incidente = residenteActual.getIncidentes()[i];
+                    if (incidente != null && incidente.getIdReportante() == 0) {
+                        incidente.setIdReportante(residenteActual.getId());
+                    }
+                }
+            }
         } catch (IOException e) {
             System.err.println("No se pudo cargar la informacion guardada: " + e.getMessage());
         }
