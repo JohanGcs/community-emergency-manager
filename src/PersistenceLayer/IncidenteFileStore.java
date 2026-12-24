@@ -27,7 +27,8 @@ public class IncidenteFileStore {
                     incidente.getUbicacion(),
                     incidente.getDescripcion(),
                     incidente.getEstado(),
-                    incidente.getFechaCreacion()
+                    incidente.getFechaCreacion(),
+                    String.valueOf(incidente.getIdReportante())
             ));
 
             for (int j = 0; j < incidente.getCantidadBitacoras(); j++) {
@@ -73,7 +74,17 @@ public class IncidenteFileStore {
                 if (partes.length < 9) {
                     continue;
                 }
-                int id = Integer.parseInt(partes[1]);
+                if (actual != null) {
+                    // Registro anterior sin "END": se conserva en lugar de perderlo.
+                    incidentes.add(actual);
+                }
+                int id;
+                try {
+                    id = Integer.parseInt(partes[1].trim());
+                } catch (NumberFormatException ex) {
+                    actual = null;
+                    continue;
+                }
                 actual = new Incidente(
                         id,
                         partes[2],
@@ -84,11 +95,24 @@ public class IncidenteFileStore {
                         partes[7],
                         partes[8]
                 );
+                // Campo agregado en versiones nuevas; los archivos antiguos no lo tienen.
+                if (partes.length >= 10) {
+                    try {
+                        actual.setIdReportante(Integer.parseInt(partes[9].trim()));
+                    } catch (NumberFormatException ignored) {
+                        actual.setIdReportante(0);
+                    }
+                }
             } else if ("BITACORA".equals(tipoRegistro) && actual != null) {
                 if (partes.length < 5) {
                     continue;
                 }
-                int id = Integer.parseInt(partes[1]);
+                int id;
+                try {
+                    id = Integer.parseInt(partes[1].trim());
+                } catch (NumberFormatException ex) {
+                    continue;
+                }
                 Bitacora bitacora = new Bitacora(id, partes[2], partes[3], partes[4]);
                 actual.agregarBitacora(bitacora);
             } else if ("END".equals(tipoRegistro) && actual != null) {
