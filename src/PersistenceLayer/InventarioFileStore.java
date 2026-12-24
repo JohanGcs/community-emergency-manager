@@ -51,9 +51,13 @@ public class InventarioFileStore {
 
             String id = partes[1];
             String nombre = partes[2];
-            int stock = Integer.parseInt(partes[3]);
-            int stockMinimo = Integer.parseInt(partes[4]);
-            suministros.add(new Suministro(id, nombre, stock, stockMinimo));
+            try {
+                int stock = Integer.parseInt(partes[3].trim());
+                int stockMinimo = Integer.parseInt(partes[4].trim());
+                suministros.add(new Suministro(id, nombre, stock, stockMinimo));
+            } catch (NumberFormatException ex) {
+                // Linea corrupta: se ignora.
+            }
         }
 
         return suministros;
