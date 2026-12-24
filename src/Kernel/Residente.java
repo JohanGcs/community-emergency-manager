@@ -28,6 +28,14 @@ public class Residente extends Usuario {
         }
     }
 
+    /** Vacia la lista de incidentes asociados (se usa al recargar la sesion). */
+    public void limpiarIncidentes() {
+        for (int i = 0; i < cantidadIncidentes; i++) {
+            incidentes[i] = null;
+        }
+        cantidadIncidentes = 0;
+    }
+
     public Incidente[] getIncidentes() {
         return incidentes;
     }
