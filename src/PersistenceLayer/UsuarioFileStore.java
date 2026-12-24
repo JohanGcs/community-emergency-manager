@@ -59,7 +59,12 @@ public class UsuarioFileStore {
                 continue;
             }
 
-            int id = Integer.parseInt(partes[1]);
+            int id;
+            try {
+                id = Integer.parseInt(partes[1].trim());
+            } catch (NumberFormatException ex) {
+                continue;
+            }
             String nombre = partes[2];
             String correo = partes[3];
             String telefono = partes[4];
