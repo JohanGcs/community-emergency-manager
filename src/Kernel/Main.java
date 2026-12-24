@@ -1,6 +1,8 @@
 package Kernel;
 
 import GUI.LoginFrame;
+import GUI.ui.Theme;
+
 import java.awt.EventQueue;
 
 /**
@@ -11,12 +13,10 @@ public class Main {
     // Metodo principal
     public static void main(String[] args) {
         // Ejecuta la ventana en el hilo de eventos de Swing.
-        EventQueue.invokeLater(new Runnable() {
-            @Override
-            public void run() {
-                LoginFrame ventana = new LoginFrame();
-                ventana.setVisible(true);
-            }
+        EventQueue.invokeLater(() -> {
+            Theme.install();
+            LoginFrame ventana = new LoginFrame();
+            ventana.setVisible(true);
         });
     }
 }
