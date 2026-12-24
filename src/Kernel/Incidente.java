@@ -26,6 +26,9 @@ public class Incidente {
     private Bitacora[] bitacoras;
     private int cantidadBitacoras;
 
+    // Id del residente que reporto el incidente (0 = desconocido).
+    private int idReportante;
+
     // Constructor
     public Incidente(int id, String tipo, String severidad, String prioridad, String ubicacion, String descripcion, String estado, String fechaCreacion) {
         // Datos principales del incidente.
@@ -81,6 +84,14 @@ public class Incidente {
 
     public Bitacora[] getBitacoras() {
         return bitacoras;
+    }
+
+    public int getIdReportante() {
+        return idReportante;
+    }
+
+    public void setIdReportante(int idReportante) {
+        this.idReportante = idReportante;
     }
 
     // Metodos
