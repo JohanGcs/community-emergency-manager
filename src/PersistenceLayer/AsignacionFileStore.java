@@ -52,15 +52,20 @@ public class AsignacionFileStore {
                 continue;
             }
 
-            int idIncidente = Integer.parseInt(partes[1]);
-            int idBrigadista = Integer.parseInt(partes[2]);
-            Brigadista brigadista = brigadistas.get(idBrigadista);
-            if (brigadista == null) {
-                continue;
+            try {
+                int idIncidente = Integer.parseInt(partes[1].trim());
+                int idBrigadista = Integer.parseInt(partes[2].trim());
+                Brigadista brigadista = brigadistas.get(idBrigadista);
+                if (brigadista == null) {
+                    continue;
+                }
+                String estado = partes[3];
+                LocalDateTime fecha = LocalDateTime.parse(partes[4].trim());
+                asignaciones.add(new Asignacion(brigadista, idIncidente, estado, fecha));
+            } catch (RuntimeException ex) {
+                // Linea corrupta: se ignora para no impedir que la aplicacion arranque.
+                System.err.println("Asignacion ignorada (formato invalido): " + line);
             }
-            String estado = partes[3];
-            LocalDateTime fecha = LocalDateTime.parse(partes[4]);
-            asignaciones.add(new Asignacion(brigadista, idIncidente, estado, fecha));
         }
 
         return asignaciones;
