@@ -1,5 +1,9 @@
 package GUI;
 
+import GUI.ui.FieldBorder;
+import GUI.ui.Inputs;
+import GUI.ui.Theme;
+
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -12,33 +16,33 @@ import javax.swing.border.Border;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+/**
+ * Utilidades de validacion visual: marca campos con error y muestra mensajes.
+ */
 public final class ValidationUI {
 
     private static final Map<JComponent, Border> ORIGINAL_BORDERS = new WeakHashMap<>();
 
-    /** Tamaño estándar para todos los campos de texto del sistema. */
-    private static final Dimension FIELD_SIZE = new Dimension(260, 30);
-    private static final Font FIELD_FONT = new Font("SansSerif", Font.PLAIN, 14);
+    /** Tamano estandar para todos los campos de texto del sistema. */
+    private static final Dimension FIELD_SIZE = new Dimension(260, Inputs.HEIGHT);
 
     private ValidationUI() {
     }
 
     /**
-     * Aplica el tamaño y fuente estándar a un campo de texto.
+     * Aplica el tamano y fuente estandar a un campo de texto.
      * Usar en todos los paneles para garantizar consistencia visual.
      */
     public static void configureField(JTextField field) {
         if (field == null) return;
         field.setPreferredSize(FIELD_SIZE);
-        field.setMinimumSize(FIELD_SIZE);
-        field.setFont(FIELD_FONT);
+        field.setMinimumSize(new Dimension(120, Inputs.HEIGHT));
+        field.setFont(Theme.regular(14));
     }
 
     public static void showFieldError(Component parent, JComponent field, String message) {
@@ -46,22 +50,31 @@ public final class ValidationUI {
             markError(field);
             field.requestFocusInWindow();
         }
-        JOptionPane.showMessageDialog(parent, message, "Error", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(parent, message, "Revise los datos", JOptionPane.WARNING_MESSAGE);
     }
 
     public static void markError(JComponent field) {
         if (field == null) {
             return;
         }
+        if (field.getBorder() instanceof FieldBorder) {
+            field.putClientProperty(FieldBorder.ERROR_PROPERTY, Boolean.TRUE);
+            field.repaint();
+            return;
+        }
         ORIGINAL_BORDERS.putIfAbsent(field, field.getBorder());
-        field.setBorder(BorderFactory.createLineBorder(Color.RED, 2));
+        field.setBorder(BorderFactory.createLineBorder(Theme.DANGER, 2));
     }
 
     public static void clearError(JComponent field) {
         if (field == null) {
             return;
         }
-        Border original = ORIGINAL_BORDERS.get(field);
+        if (Boolean.TRUE.equals(field.getClientProperty(FieldBorder.ERROR_PROPERTY))) {
+            field.putClientProperty(FieldBorder.ERROR_PROPERTY, Boolean.FALSE);
+            field.repaint();
+        }
+        Border original = ORIGINAL_BORDERS.remove(field);
         if (original != null) {
             field.setBorder(original);
         }
