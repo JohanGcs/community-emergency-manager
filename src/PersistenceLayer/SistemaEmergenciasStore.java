@@ -54,7 +54,11 @@ public class SistemaEmergenciasStore {
 
     public void guardar(SistemaEmergencias sistema) throws IOException {
         incidenteStore.guardar(sistema.getIncidentes(), sistema.getCantidadIncidentes());
-        residenteStore.guardar(sistema.getResidenteActual());
+        // Antes se borraba el archivo cuando un coordinador o brigadista guardaba cambios;
+        // ahora solo se actualiza si hay un residente en sesion.
+        if (sistema.getResidenteActual() != null) {
+            residenteStore.guardar(sistema.getResidenteActual());
+        }
     }
 
     public EstadoSistema cargar() throws IOException {
