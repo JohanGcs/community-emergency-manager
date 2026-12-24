@@ -56,6 +56,11 @@ public abstract class Usuario {
         return rol;
     }
 
+    /** Reemplaza la contrasena almacenada (ya cifrada). */
+    public void actualizarPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     // Setters de perfil
     public void editarPerfil(String nombre, String correo, String telefono) {
         // Actualiza informacion de contacto.
